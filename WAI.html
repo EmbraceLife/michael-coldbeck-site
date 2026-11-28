@@ -1,0 +1,739 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="UTF-8">
+<title>World as Information</title>
+<style>
+body{font-family:-apple-system,"PingFang SC",Menlo,sans-serif;margin:0;padding:0;line-height:1.7;color:#222}
+.layout{display:flex;min-height:100vh}
+#toc{position:sticky;top:0;width:280px;max-height:100vh;overflow-y:auto;flex:none;
+  padding:20px 16px;border-right:1px solid #d8c9a8;background:#faf8f2;font-size:13px}
+#toc h3{font-size:14px;margin:0 0 10px;color:#6a5a30}
+#toc details{margin-bottom:4px}
+#toc summary{cursor:pointer;font-weight:700;color:#5a4a22;padding:6px 4px;list-style:none;border-radius:4px}
+#toc summary::-webkit-details-marker{display:none}
+#toc summary::before{content:"▸ ";color:#b8863b}
+#toc details[open] summary::before{content:"▾ "}
+#toc .toc-secs{padding-left:14px;border-left:1px solid #e3d4ae;margin-left:8px}
+#toc a{text-decoration:none;color:#7a6a4a}
+#toc a:hover{color:#b4512a}
+#toc .toc-sec{display:block;padding:3px 6px;border-radius:4px;font-size:12px;color:#8a7a5a}
+#toc .toc-sec:hover{background:#f0ecdf;color:#b4512a}
+#toc a.toc-art{display:block;padding:6px 4px;border-radius:4px;font-weight:700;color:#5a4a22;overflow-wrap:break-word;word-break:break-word}
+#toc a.toc-art:hover{background:#f0ecdf;color:#b4512a}
+#toc details.toc-art summary{overflow-wrap:break-word;word-break:break-word}
+#content{flex:1;min-width:0;padding:20px 40px;max-width:900px}
+h1{border-bottom:3px solid #2c3e50;padding-bottom:10px}
+h2{border-bottom:2px solid #cdbb96;padding-bottom:6px;margin-top:40px}
+h3{display:flex;justify-content:space-between;align-items:center;font-size:20px;margin:24px 0 10px}
+h3 select{font-size:11px;cursor:pointer}
+code{background:#f5f0e0;padding:2px 6px;border-radius:4px;font-size:14px}
+table{border-collapse:collapse;width:100%;margin:12px 0;font-size:13px}
+th,td{border:1px solid #cdbb96;padding:6px 10px;text-align:left}
+th{background:#f5f0e0;font-weight:700}
+tr:nth-child(even){background:#faf8f2}
+
+/* sticky 顶栏最左侧的当前主页标题 */
+#topbar .topbar-page{font-weight:700;font-size:15px;color:#2c3e50;white-space:nowrap;
+  background:#fff;border:1px solid #d8c9a8;border-radius:8px;padding:5px 14px;margin-right:8px}
+
+/* 顶栏代码搜索框 */
+#topbar .topbar-search{margin-left:auto;display:flex;gap:6px;align-items:center}
+#topbar .topbar-search input{width:190px;padding:5px 12px;border:1px solid #cdbb96;border-radius:16px;
+  font-size:13px;background:#fff;color:#2c2c2c;outline:none}
+#topbar .topbar-search input:focus{border-color:#6b8e4e;box-shadow:0 0 0 2px rgba(107,142,78,.2)}
+#topbar .topbar-search button{padding:5px 14px;border:0;border-radius:16px;background:#6b8e4e;
+  color:#fff;font-size:13px;cursor:pointer;font-weight:700;white-space:nowrap}
+#topbar .topbar-search button:hover{background:#5a7a40}
+#topbar .topbar-search .nsearch-mode{padding:5px 12px;border:1px solid #6b8e4e;border-radius:16px;
+  background:#eaf3e0;color:#4d6b35;font-size:12px;cursor:pointer;font-weight:700;white-space:nowrap}
+#topbar .topbar-search .nsearch-mode:hover{background:#dde9d2}
+#topbar .topbar-search .nsearch-mode.is-keyword{background:#f3e8d0;border-color:#cbb98f;color:#8a6a35}
+#topbar .topbar-search .nsearch-mode.is-fuzzy{background:#f3e8d0;border-color:#cbb98f;color:#8a6a35}
+#topbar .topbar-search .nsearch-mode.is-rank{background:#e6edf5;border-color:#7d9bc0;color:#3c5a7d}
+/* 读者自带的 OpenRouter key：没填时在 Rank 模式出现，填好就收起 */
+#topbar .topbar-search .nsearch-keywrap{display:flex;align-items:center;gap:4px;min-width:0}
+#topbar .topbar-search .nsearch-keywrap input{width:236px;min-width:120px;font-size:12px;border-color:#7d9bc0}
+#topbar .topbar-search .nsearch-keywrap button{padding:5px 10px;font-size:12px}
+/* 窄屏别把搜索框挤坏：key 输入换到第二行 */
+@media (max-width: 1100px){
+  #topbar .topbar-search{flex-wrap:wrap;justify-content:flex-end}
+  #topbar .topbar-search .nsearch-keywrap{width:100%;margin-top:6px}
+  #topbar .topbar-search .nsearch-keywrap input{width:auto;flex:1}
+}
+
+/* 搜索结果高亮（fuzzy 模式：exact=粉红 / 子序列=黄） */
+.search-highlight{background:#fff3b0;color:#7a5a00;border-radius:2px;padding:0 1px}
+.search-highlight-exact{background:#f6c9d0;color:#8a2438;border-radius:2px;padding:0 1px}
+.nsearch-item .snip{font-size:12px;color:#6a5f45;margin-top:2px;line-height:1.5;
+  white-space:pre-wrap;word-break:break-word}
+
+/* 搜索结果下拉面板 */
+.nsearch-results{position:fixed;top:54px;right:16px;width:440px;max-width:92vw;max-height:70vh;
+  overflow-y:auto;background:#fff;border:1px solid #cdbb96;border-radius:10px;
+  box-shadow:0 4px 20px rgba(0,0,0,.15);z-index:999;display:none;padding:8px}
+.nsearch-results.show{display:block}
+.nsearch-results .nsearch-title{font-size:13px;font-weight:700;color:#8a7a55;padding:4px 8px;border-bottom:1px solid #eee}
+.nsearch-item{padding:8px;border-bottom:1px dotted #e3d4ae;cursor:pointer}
+.nsearch-item:hover{background:#f8faf4}
+.nsearch-item .ctx{font-size:12px;color:#6b8e4e;font-weight:700;margin-bottom:2px}
+.nsearch-item .code{font-family:Menlo,Consolas,monospace;font-size:12px;color:#5a4a22;
+  white-space:pre-wrap;word-break:break-all;max-height:60px;overflow:hidden}
+.nsearch-subs{list-style:none;margin:2px 0 4px;padding:0 0 0 14px}
+.nsearch-sub{font-size:12px;color:#556;padding:1px 0;cursor:pointer}
+.nsearch-sub:hover{color:#226}
+.nsearch-empty{padding:16px;text-align:center;color:#999;font-size:13px}
+.nsearch-footer{padding:8px;font-size:11px;color:#999;border-top:1px solid #eee;text-align:right;line-height:1.6}
+.nsearch-hist-item{padding:6px 12px;font-size:13px;cursor:pointer;border-bottom:1px solid #f5f0e5}
+.nsearch-hist-item:hover{background:#f8f4ea;color:#5a4a2a}
+
+/* 右侧站点导航 rail */
+#rail{position:fixed;top:0;right:0;bottom:0;width:320px;max-width:86vw;
+  background:#faf8f2;border-left:1px solid #d8d2c4;box-shadow:-8px 0 28px rgba(0,0,0,.08);
+  transform:translateX(102%);transition:transform .3s ease;z-index:900;overflow-y:auto}
+#rail.open{transform:translateX(0)}
+#rail .rail-inner{padding:22px 18px 40px}
+#rail .rail-title{font-size:13px;letter-spacing:.08em;color:#8a8070;text-transform:uppercase;
+  margin:0 0 14px;border-bottom:1px solid #e5dfd1;padding-bottom:10px}
+#rail .rail-btn{display:block;text-decoration:none;padding:11px 12px;margin-bottom:6px;
+  border-radius:10px;border:1px solid #e5dfd1;background:#fff;transition:all .15s}
+#rail .rail-btn:hover{border-color:#b9a583;background:#fffdf7}
+#rail .rail-btn.active{background:#2c3e50;border-color:#2c3e50}
+#rail .rail-btn.active .rb-title{color:#fff}
+#rail .rail-btn.active .rb-sub{color:#cfd8de}
+#rail .rb-title{font-size:15px;font-weight:700;color:#2c3e50;display:block}
+#rail .rb-sub{font-size:11.5px;color:#9a927f;display:block;margin-top:2px}
+#rail .rb-current{display:block;font-size:11.5px;color:#cfd8de;margin-top:4px;letter-spacing:.05em}
+#rail-handle{position:fixed;top:50%;right:0;transform:translateY(-50%);
+  width:24px;height:60px;background:#2c3e50;color:#fff;display:flex;align-items:center;justify-content:center;
+  cursor:pointer;border-radius:8px 0 0 8px;z-index:899;font-size:16px;transition:all .2s}
+#rail-handle:hover{background:#3d566e}
+#rail-scrim{position:fixed;inset:0;background:rgba(0,0,0,.15);z-index:898;display:none}
+#rail.open ~ #rail-scrim{display:block}
+
+/* 折叠块 */
+details{margin:10px 0;border:1px solid #d8c9a8;border-radius:8px;padding:8px 12px;background:#fffdf7}
+details summary{cursor:pointer;font-weight:700;color:#6a5a30;font-size:14px}
+details[open]{background:#fff}
+details p{margin:10px 0;line-height:1.75}
+details p:first-of-type{margin-top:6px}
+details ul,details ol{margin:10px 0;padding-left:24px;line-height:1.7}
+details li{margin:5px 0}
+details li::marker{color:#8a6d3b}
+details hr{border:none;border-top:1px solid #e0d3b8;margin:14px 0}
+details strong{color:#5a3d12}
+
+/* 编号类引文层级缩进（Tractatus 1 / 1.1 / 1.11 …） */
+.trac{margin:3px 0}
+.trac.lv1{margin-left:1.6em}
+.trac.lv2{margin-left:3.2em}
+.trac.lv3{margin-left:4.8em}
+
+/* run-zone — 照搬 notation_site */
+.run-zone { margin-top: 12px; border-top: 1px dashed #d8c9a8; padding-top: 10px; }
+.run-toggle { font-size: 13px; padding: 5px 14px; border: 1px solid #cdbb96; background: #fffdf7;
+  border-radius: 999px; cursor: pointer; color: #6a5a30; font-weight: 700; }
+.run-toggle:hover { background: #f6edd8; }
+.run-body { margin-top: 10px; }
+.run-head { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; flex-wrap: wrap; }
+.run-lang { font-size: 13px; padding: 4px 10px; border: 1px solid #c9b78f; border-radius: 6px;
+  background: #fff; cursor: pointer; color: #5a4a22; }
+.run-btn { font-size: 13px; padding: 4px 18px; border: 0; border-radius: 6px; background: #b8863b;
+  color: #fff; cursor: pointer; font-weight: 700; }
+.run-btn:hover { background: #a3752f; }
+.run-status { font-size: 12px; color: #8a7a55; }
+.run-editor { width: 100%; min-height: 96px; box-sizing: border-box;
+  font-family: "APL385 Unicode", Menlo, Consolas, monospace; font-size: 14px; line-height: 1.6;
+  background: #fff; color: #222; border: 1px solid #cdbb96; border-radius: 8px; padding: 10px;
+  resize: vertical; white-space: pre; }
+.run-editor:focus { outline: 2px solid #e0a34a; }
+.run-badges { margin-top: 10px; display: flex; flex-wrap: wrap; gap: 8px; }
+.badge-run { background: #e7f3e7; color: #1e7a34; border: 1px solid #b8dcc0; border-radius: 999px;
+  padding: 3px 12px; font-size: 12px; }
+.badge-hanzi { background: #fff4e0; color: #9a6a00; border: 1px solid #ecd9a8; border-radius: 999px;
+  padding: 3px 12px; font-size: 12px; }
+.badge-ver { background: #fdece3; color: #c95a1e; border: 1px solid #f3c8a6; border-radius: 999px;
+  padding: 3px 12px; font-size: 12px; }
+.run-out { margin-top: 8px; padding: 10px 12px; background: #f4f7ee; border: 1px solid #d3e0b8;
+  border-radius: 8px; font-family: Menlo, Consolas, monospace; font-size: 14px; white-space: pre-wrap;
+  color: #2c4720; }
+.run-out.err { background: #fdf0ee; border-color: #e8c3ba; color: #8a2a1a; }
+.run-out .rc-line{color:#7a6a4a}
+.run-out .ra-line{color:#1f6f3a;font-weight:600}
+.run-out .bpl-media { margin: 6px 0; }
+.run-out .bpl-media canvas { border: 1px solid #e5dfd1; border-radius: 6px; background: #fff; max-width: 100%; }
+.run-out .bpl-text { margin: 4px 0; white-space: pre-wrap; font-family: Menlo, Consolas, monospace; font-size: 12.5px; }
+
+/* python (rustymath) 执行区 */
+.run-py{margin-top:10px;border-top:1px dashed #b8c9e0;padding-top:10px}
+.run-py-head{display:flex;align-items:center;gap:8px;margin-bottom:6px}
+.run-py-head .label{font-size:13px;color:#4a6a9a;font-weight:700}
+.run-py-head .py-badge{font-size:11px;padding:2px 8px;border-radius:10px;background:#e8f0fc;color:#3a6ab0}
+.run-py textarea{width:100%;box-sizing:border-box;min-height:50px;padding:8px 10px;border:1px solid #c9d8ee;border-radius:6px;font-family:Menlo,Consolas,monospace;font-size:12.5px;background:#f8faff;resize:vertical}
+.run-py .py-out{margin-top:6px;padding:8px 10px;box-sizing:border-box;background:#f0f5fc;border:1px solid #d0e0f5;border-radius:6px;font-family:Menlo,Consolas,monospace;font-size:12px;white-space:pre-wrap;display:none}
+.run-py .py-out.show{display:block}
+.run-py .py-out.err{background:#fdf0ee;border-color:#e8c3ba;color:#8a2a1a}
+
+/* explain — 照搬 notation_site */
+.run-explain{margin-top:10px;border-top:1px dashed #d8c9a8;padding-top:10px}
+.run-explain-head{display:flex;align-items:center;gap:10px;margin-bottom:6px}
+.run-explain-head .label{font-size:13px;color:#8a7a55;font-weight:700}
+.explain-btn{font-size:13px;padding:4px 14px;border:0;border-radius:6px;background:#6b8e4e;color:#fff;cursor:pointer;font-weight:700}
+.explain-btn:hover{background:#5a7a40}
+.explain-editor{width:100%;min-height:60px;box-sizing:border-box;font-family:"APL385 Unicode",Menlo,Consolas,monospace;font-size:14px;line-height:1.6;background:#fff;color:#222;border:1px solid #cdbb96;border-radius:8px;padding:8px 10px;resize:vertical;white-space:pre}
+.explain-editor:focus{outline:2px solid #9ab87a}
+.explain-status{font-size:12px;color:#8a7a55}
+.explain-step{display:flex;gap:8px;align-items:baseline;padding:4px 8px;border-bottom:1px dotted #e3d4ae;font-family:Menlo,Consolas,monospace;font-size:13px}
+.explain-step:last-child{border-bottom:0}
+.explain-step .n{color:#6b8e4e;width:22px;flex:none;font-size:11px}
+.explain-step .src{color:#5a4a22;flex:1;white-space:pre-wrap;word-break:break-all}
+.explain-step .res{color:#2a5a2a;white-space:pre-wrap;word-break:break-all}
+.explain-step.skip{opacity:.4}
+.explain-step.skip .res{color:#999}
+.explain-out{margin-top:6px;border:1px solid #d3e0b8;border-radius:8px;background:#f8faf4;padding:6px 0;display:none}
+.explain-out.show{display:block}
+.explain-switch{position:relative;display:inline-block;width:36px;height:20px;flex:none}
+.explain-switch input{opacity:0;width:0;height:0}
+.explain-switch .slider{position:absolute;cursor:pointer;inset:0;background:#ccc;border-radius:20px;transition:.2s}
+.explain-switch .slider:before{position:absolute;content:"";height:14px;width:14px;left:3px;bottom:3px;background:#fff;border-radius:50%;transition:.2s}
+.explain-switch input:checked + .slider{background:#6b8e4e}
+.explain-switch input:checked + .slider:before{transform:translateX(16px)}
+.explain-mode-label{font-size:12px;color:#6b8e4e;font-weight:700;min-width:36px}
+/* 脚注与参考文献 */
+sup.ref{font-size:.72em;vertical-align:super}
+sup.ref a{color:#4a6da7;text-decoration:none;font-weight:600}
+sup.ref a:hover{text-decoration:underline}
+.references{margin-top:26px;padding-top:14px;border-top:1px solid #d9d9d9;font-size:.88em;color:#555}
+.references p.ref-item{margin:8px 0;line-height:1.5}
+.references p.ref-item a{color:#4a6da7;word-break:break-all}
+</style>
+</head>
+<body>
+<div id="topbar" style="position:sticky;top:0;z-index:100;background:#faf8f2;border-bottom:1px solid #d8c9a8;padding:8px 20px;display:flex;gap:8px;align-items:center">
+  <span class="topbar-page">World as Information</span>
+  <div class="topbar-search">
+    <button type="button" id="code-search-mode" class="nsearch-mode is-keyword">Keyword 本地</button>
+    <input type="search" id="code-search-input" class="nsearch-input" placeholder="搜索文章…" autocomplete="off">
+    <button type="button" id="code-search-btn" class="nsearch-btn">搜索</button>
+    <div id="or-key-wrap" class="nsearch-keywrap" style="display:none">
+      <input type="password" id="or-key-input" placeholder="粘贴你的 OpenRouter API Key" autocomplete="off" spellcheck="false">
+      <button type="button" id="or-key-save">保存</button>
+    </div>
+  </div>
+</div>
+<div id="code-search-results" class="nsearch-results"></div>
+<div class="layout">
+<nav id="toc">
+<h3>目录</h3>
+<details class="toc-art"><summary data-sid="s-WAI_Ch01_Phlogiston_Atoms_Higgs_part1">Phlogiston, Atoms, Higgs · Part 1</summary><div class="toc-secs"><a class="toc-sec" href="#s-WAI_Ch01_Phlogiston_Atoms_Higgs_part1-0">A warning to the reader.</a><a class="toc-sec" href="#s-WAI_Ch01_Phlogiston_Atoms_Higgs_part1-1">Real and Ideal</a></div></details>
+<details class="toc-art"><summary data-sid="s-WAI_Ch01_Phlogiston_Atoms_Higgs_part2">Phlogiston, Atoms, Higgs · Part 2</summary><div class="toc-secs"><a class="toc-sec" href="#s-WAI_Ch01_Phlogiston_Atoms_Higgs_part2-0">(g) Are ‘influence carriers’ ‘real’ particles?</a><a class="toc-sec" href="#s-WAI_Ch01_Phlogiston_Atoms_Higgs_part2-1">(h) What evidence led to the Higgs boson being declared ‘real’?</a><a class="toc-sec" href="#s-WAI_Ch01_Phlogiston_Atoms_Higgs_part2-2">(i) But how ‘real’ is the Higgs particle?</a></div></details>
+<details class="toc-art"><summary data-sid="s-WAI_Ch01_Phlogiston_Atoms_Higgs_part3">Phlogiston, Atoms, Higgs · Part 3</summary><div class="toc-secs"><a class="toc-sec" href="#s-WAI_Ch01_Phlogiston_Atoms_Higgs_part3-0">(j) Telling the real from the imagined.</a><a class="toc-sec" href="#s-WAI_Ch01_Phlogiston_Atoms_Higgs_part3-1">Playing the language game.</a></div></details>
+<details class="toc-art"><summary data-sid="s-WAI_Ch01_Phlogiston_Atoms_Higgs_part4">Phlogiston, Atoms, Higgs · Part 4</summary><div class="toc-secs"><a class="toc-sec" href="#s-WAI_Ch01_Phlogiston_Atoms_Higgs_part4-0">Ostensive and non-ostensive realities.</a><a class="toc-sec" href="#s-WAI_Ch01_Phlogiston_Atoms_Higgs_part4-1">(iv) A Recapitulation of Realism and Idealism.</a></div></details>
+<details class="toc-art"><summary data-sid="s-WAI_Ch02_Information_Matter_Reality">Information, Matter, Reality</summary><div class="toc-secs"><a class="toc-sec" href="#s-WAI_Ch02_Information_Matter_Reality-0">Chapter 2. Information, matter and reality.</a><a class="toc-sec" href="#s-WAI_Ch02_Information_Matter_Reality-1">Clarification of some key concepts.</a><a class="toc-sec" href="#s-WAI_Ch02_Information_Matter_Reality-2">What is ‘information’?</a><a class="toc-sec" href="#s-WAI_Ch02_Information_Matter_Reality-3">Realities and Ideas. The Physical and the Mental.</a></div></details>
+<details class="toc-art"><summary data-sid="s-WAI_Ch03_How_Science_Generates_Information">How Science Generates Information</summary><div class="toc-secs"><a class="toc-sec" href="#s-WAI_Ch03_How_Science_Generates_Information-0">Chapter 3. How does science generate ‘information’?</a><a class="toc-sec" href="#s-WAI_Ch03_How_Science_Generates_Information-1">I. Observations and theories in classical and modern physics.</a><a class="toc-sec" href="#s-WAI_Ch03_How_Science_Generates_Information-2">Why are theories so useful? Philosophical approaches to understanding why theories work.</a><a class="toc-sec" href="#s-WAI_Ch03_How_Science_Generates_Information-3">The Argument so far.</a><a class="toc-sec" href="#s-WAI_Ch03_How_Science_Generates_Information-4">II. Newton: The Mechanical Universe. A WYSIWYG system of ‘complete information’.</a><a class="toc-sec" href="#s-WAI_Ch03_How_Science_Generates_Information-5">III. Relativity. The World as a four dimensional map.</a></div></details>
+<details class="toc-art"><summary data-sid="s-WAI_Ch04_Quantum_Theory">Quantum Theory</summary><div class="toc-secs"><a class="toc-sec" href="#s-WAI_Ch04_Quantum_Theory-0">Chapter 4. Quantum Theory.</a><a class="toc-sec" href="#s-WAI_Ch04_Quantum_Theory-1">The challenge of the very small.</a><a class="toc-sec" href="#s-WAI_Ch04_Quantum_Theory-2">How do we do this? A comparison of classical and quantum approaches to prediction.</a><a class="toc-sec" href="#s-WAI_Ch04_Quantum_Theory-3">Prediction in Classical Mechanics.</a><a class="toc-sec" href="#s-WAI_Ch04_Quantum_Theory-4">Summary of Classical Dynamics.</a><a class="toc-sec" href="#s-WAI_Ch04_Quantum_Theory-5">Summary of Quantum Dynamics.</a><a class="toc-sec" href="#s-WAI_Ch04_Quantum_Theory-6">Information in Classical and Quantum Mechanics.</a></div></details>
+<details class="toc-art"><summary data-sid="s-WAI_Ch05_Imagining_Subatomic">Imagining Subatomic</summary><div class="toc-secs"><a class="toc-sec" href="#s-WAI_Ch05_Imagining_Subatomic-0">Chapter 5. Imagining subatomic entities.</a><a class="toc-sec" href="#s-WAI_Ch05_Imagining_Subatomic-1">Waves and particles.</a><a class="toc-sec" href="#s-WAI_Ch05_Imagining_Subatomic-2">Telling particles from waves.</a><a class="toc-sec" href="#s-WAI_Ch05_Imagining_Subatomic-3">The Nature of Light.</a><a class="toc-sec" href="#s-WAI_Ch05_Imagining_Subatomic-4">E = h.ν</a><a class="toc-sec" href="#s-WAI_Ch05_Imagining_Subatomic-5">It gets worse. Electrons are waves too!</a><a class="toc-sec" href="#s-WAI_Ch05_Imagining_Subatomic-6">The musical instrument analogy.</a><a class="toc-sec" href="#s-WAI_Ch05_Imagining_Subatomic-7">The De Broglie Equation: λ = h/p</a><a class="toc-sec" href="#s-WAI_Ch05_Imagining_Subatomic-8">Wave-Particle Duality and Complementarity.</a><a class="toc-sec" href="#s-WAI_Ch05_Imagining_Subatomic-9">The Wave-function as a “Cloud of Unknowing”. The Born Interpretation and Probability Maps.</a></div></details>
+<details class="toc-art"><summary data-sid="s-WAI_Ch06_Quantum_Mysteries">Quantum Mysteries</summary><div class="toc-secs"><a class="toc-sec" href="#s-WAI_Ch06_Quantum_Mysteries-0">Chapter 6. Quantum Mysteries.</a><a class="toc-sec" href="#s-WAI_Ch06_Quantum_Mysteries-1">Is Quantum Theory a rational way of solving practical problems</a><a class="toc-sec" href="#s-WAI_Ch06_Quantum_Mysteries-2">or something mysterious and counter-intuitive?</a><a class="toc-sec" href="#s-WAI_Ch06_Quantum_Mysteries-3">Philosophical interpretations of Quantum Theory.</a><a class="toc-sec" href="#s-WAI_Ch06_Quantum_Mysteries-4">The influence of Ernst Mach.</a><a class="toc-sec" href="#s-WAI_Ch06_Quantum_Mysteries-5">Varieties of Realism.</a></div></details>
+<details class="toc-art"><summary data-sid="s-WAI_Ch07_Of_Cats_and_Bells_part1">Of Cats and Bells · Part 1</summary><div class="toc-secs"><a class="toc-sec" href="#s-WAI_Ch07_Of_Cats_and_Bells_part1-0">Chapter 7. Of Cats and Bell’s.</a><a class="toc-sec" href="#s-WAI_Ch07_Of_Cats_and_Bells_part1-1">A look at some wave-function jargon: ‘Superposition’ and ‘Entanglement’.</a><a class="toc-sec" href="#s-WAI_Ch07_Of_Cats_and_Bells_part1-2">I. Superposition.</a><a class="toc-sec" href="#s-WAI_Ch07_Of_Cats_and_Bells_part1-3">Philosophical interpretations of Quantum Probabilities.</a></div></details>
+<details class="toc-art"><summary data-sid="s-WAI_Ch07_Of_Cats_and_Bells_part2">Of Cats and Bells · Part 2</summary><div class="toc-secs"><a class="toc-sec" href="#s-WAI_Ch07_Of_Cats_and_Bells_part2-0">Can the Copenhagen Interpretation be reconciled with Realism?</a><a class="toc-sec" href="#s-WAI_Ch07_Of_Cats_and_Bells_part2-1">II. Entanglement.</a><a class="toc-sec" href="#s-WAI_Ch07_Of_Cats_and_Bells_part2-2">The entangled life of Alice and Bob.</a><a class="toc-sec" href="#s-WAI_Ch07_Of_Cats_and_Bells_part2-3">III. The Einstein, Podolsky, Rosen (EPR) argument for the incompleteness of Quantum Theory.</a><a class="toc-sec" href="#s-WAI_Ch07_Of_Cats_and_Bells_part2-4">Plane polarised waves.</a><a class="toc-sec" href="#s-WAI_Ch07_Of_Cats_and_Bells_part2-5">Here the wave is in the vertical plane but you could produce a wave</a></div></details>
+<details class="toc-art"><summary data-sid="s-WAI_Ch07_Of_Cats_and_Bells_part3">Of Cats and Bells · Part 3</summary><div class="toc-secs"><a class="toc-sec" href="#s-WAI_Ch07_Of_Cats_and_Bells_part3-0">in any plane perpendicular to the axis connecting the two ends of the rope.</a><a class="toc-sec" href="#s-WAI_Ch07_Of_Cats_and_Bells_part3-1">(A) (B)</a><a class="toc-sec" href="#s-WAI_Ch07_Of_Cats_and_Bells_part3-2">The Einstein-Podolski-Rosen (EPR) argument for the incompleteness of Quantum Theory.</a><a class="toc-sec" href="#s-WAI_Ch07_Of_Cats_and_Bells_part3-3">IV. John Bell and an experimental test of EPR ‘Incomplete Realism’.</a><a class="toc-sec" href="#s-WAI_Ch07_Of_Cats_and_Bells_part3-4">Experiment 2. Filters slightly out of alignment.</a></div></details>
+<details class="toc-art"><summary data-sid="s-WAI_Ch07_Of_Cats_and_Bells_part4">Of Cats and Bells · Part 4</summary><div class="toc-secs"><a class="toc-sec" href="#s-WAI_Ch07_Of_Cats_and_Bells_part4-0">Experiment 3. Filters slightly out of alignment (again).</a><a class="toc-sec" href="#s-WAI_Ch07_Of_Cats_and_Bells_part4-1">Comparing the predictions of EPR and Quantum Theory.</a><a class="toc-sec" href="#s-WAI_Ch07_Of_Cats_and_Bells_part4-2">The Weird Realists fight back.</a></div></details>
+<details class="toc-art"><summary data-sid="s-WAI_Ch08_Quantum_Futures">Quantum Futures</summary><div class="toc-secs"><a class="toc-sec" href="#s-WAI_Ch08_Quantum_Futures-0">Chapter 8. Quantum Futures.</a><a class="toc-sec" href="#s-WAI_Ch08_Quantum_Futures-1">Some brief comments on quantum computing and teleportation.</a><a class="toc-sec" href="#s-WAI_Ch08_Quantum_Futures-2">Teleportation.</a></div></details>
+<details class="toc-art"><summary data-sid="s-WAI_Epilogue_Why_Philosophy_of_Science">Why Philosophy of Science</summary><div class="toc-secs"><a class="toc-sec" href="#s-WAI_Epilogue_Why_Philosophy_of_Science-0">Epilogue: Why Philosophy of Science is Important.</a><a class="toc-sec" href="#s-WAI_Epilogue_Why_Philosophy_of_Science-1">The “Cloud of Unknowing”.</a></div></details>
+</nav>
+<main id="content">
+<h1>World as Information</h1>
+<section class="sec lazy" id="s-WAI_Ch01_Phlogiston_Atoms_Higgs_part1" data-src="sessions/s-WAI_Ch01_Phlogiston_Atoms_Higgs_part1.html"><h2>Phlogiston, Atoms, Higgs · Part 1</h2><div class="loading">加载中…</div></section>
+<section class="sec lazy" id="s-WAI_Ch01_Phlogiston_Atoms_Higgs_part2" data-src="sessions/s-WAI_Ch01_Phlogiston_Atoms_Higgs_part2.html"><h2>Phlogiston, Atoms, Higgs · Part 2</h2><div class="loading">加载中…</div></section>
+<section class="sec lazy" id="s-WAI_Ch01_Phlogiston_Atoms_Higgs_part3" data-src="sessions/s-WAI_Ch01_Phlogiston_Atoms_Higgs_part3.html"><h2>Phlogiston, Atoms, Higgs · Part 3</h2><div class="loading">加载中…</div></section>
+<section class="sec lazy" id="s-WAI_Ch01_Phlogiston_Atoms_Higgs_part4" data-src="sessions/s-WAI_Ch01_Phlogiston_Atoms_Higgs_part4.html"><h2>Phlogiston, Atoms, Higgs · Part 4</h2><div class="loading">加载中…</div></section>
+<section class="sec lazy" id="s-WAI_Ch02_Information_Matter_Reality" data-src="sessions/s-WAI_Ch02_Information_Matter_Reality.html"><h2>Information, Matter, Reality</h2><div class="loading">加载中…</div></section>
+<section class="sec lazy" id="s-WAI_Ch03_How_Science_Generates_Information" data-src="sessions/s-WAI_Ch03_How_Science_Generates_Information.html"><h2>How Science Generates Information</h2><div class="loading">加载中…</div></section>
+<section class="sec lazy" id="s-WAI_Ch04_Quantum_Theory" data-src="sessions/s-WAI_Ch04_Quantum_Theory.html"><h2>Quantum Theory</h2><div class="loading">加载中…</div></section>
+<section class="sec lazy" id="s-WAI_Ch05_Imagining_Subatomic" data-src="sessions/s-WAI_Ch05_Imagining_Subatomic.html"><h2>Imagining Subatomic</h2><div class="loading">加载中…</div></section>
+<section class="sec lazy" id="s-WAI_Ch06_Quantum_Mysteries" data-src="sessions/s-WAI_Ch06_Quantum_Mysteries.html"><h2>Quantum Mysteries</h2><div class="loading">加载中…</div></section>
+<section class="sec lazy" id="s-WAI_Ch07_Of_Cats_and_Bells_part1" data-src="sessions/s-WAI_Ch07_Of_Cats_and_Bells_part1.html"><h2>Of Cats and Bells · Part 1</h2><div class="loading">加载中…</div></section>
+<section class="sec lazy" id="s-WAI_Ch07_Of_Cats_and_Bells_part2" data-src="sessions/s-WAI_Ch07_Of_Cats_and_Bells_part2.html"><h2>Of Cats and Bells · Part 2</h2><div class="loading">加载中…</div></section>
+<section class="sec lazy" id="s-WAI_Ch07_Of_Cats_and_Bells_part3" data-src="sessions/s-WAI_Ch07_Of_Cats_and_Bells_part3.html"><h2>Of Cats and Bells · Part 3</h2><div class="loading">加载中…</div></section>
+<section class="sec lazy" id="s-WAI_Ch07_Of_Cats_and_Bells_part4" data-src="sessions/s-WAI_Ch07_Of_Cats_and_Bells_part4.html"><h2>Of Cats and Bells · Part 4</h2><div class="loading">加载中…</div></section>
+<section class="sec lazy" id="s-WAI_Ch08_Quantum_Futures" data-src="sessions/s-WAI_Ch08_Quantum_Futures.html"><h2>Quantum Futures</h2><div class="loading">加载中…</div></section>
+<section class="sec lazy" id="s-WAI_Epilogue_Why_Philosophy_of_Science" data-src="sessions/s-WAI_Epilogue_Why_Philosophy_of_Science.html"><h2>Why Philosophy of Science</h2><div class="loading">加载中…</div></section>
+</main>
+</div>
+<script>
+var BPL_URL = 'https://cdn.jsdelivr.net/npm/basedpl@0.1.82/basedpl_wasm.js';
+var bplMod = null;
+function getBPL(){
+  if(!bplMod){
+    bplMod = import(BPL_URL).then(function(m){
+      return m.default().then(function(){
+        m.configure(location.href, function(msg){ console.error('[BPL]', msg); });
+        return m;
+      });
+    });
+  }
+  return bplMod;
+}
+function escHtml(s){ return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+function parsePlotData(s){
+  // BPL plot output like: ["data":[1 2 3] "title":"t"]
+  var m = String(s).match(/"data"\s*:\s*\[([^\]]*)\]/);
+  if(!m) return null;
+  var nums = m[1].trim().split(/\s+/).map(Number).filter(function(n){return !isNaN(n);});
+  if(nums.length === 0) return null;
+  var tm = String(s).match(/"title"\s*:\s*"([^"]*)"/);
+  var title = tm ? tm[1] : '';
+  return {data: nums, title: title};
+}
+function renderPlotSVG(p){
+  var W=400,H=220,pad=30;
+  var min=Math.min.apply(null,p.data), max=Math.max.apply(null,p.data);
+  if(min===max){min-=1;max+=1;}
+  var n=p.data.length;
+  var pts=p.data.map(function(v,i){
+    var x=pad+(n===1?(W-2*pad)/2:i*(W-2*pad)/(n-1));
+    var y=H-pad-(v-min)*(H-2*pad)/(max-min);
+    return [x,y];
+  });
+  var path=pts.map(function(pt,i){return (i===0?'M':'L')+pt[0].toFixed(1)+' '+pt[1].toFixed(1);}).join(' ');
+  var circles=pts.map(function(pt){return '<circle cx="'+pt[0].toFixed(1)+'" cy="'+pt[1].toFixed(1)+'" r="3" fill="#1f6f3a"/>';}).join('');
+  var grid='';
+  for(var gy=0;gy<=3;gy++){
+    var yy=pad+gy*(H-2*pad)/3;
+    grid+='<line x1="'+pad+'" y1="'+yy+'" x2="'+(W-pad)+'" y2="'+yy+'" stroke="#eee"/>';
+    var val=max-gy*(max-min)/3;
+    grid+='<text x="'+(pad-4)+'" y="'+(yy+4)+'" text-anchor="end" font-size="10" fill="#999">'+val.toFixed(1)+'</text>';
+  }
+  return '<div class="bpl-media"><svg width="'+W+'" height="'+H+'" xmlns="http://www.w3.org/2000/svg">'+
+    '<rect x="0" y="0" width="'+W+'" height="'+H+'" fill="#fff"/>'+grid+
+    '<path d="'+path+'" fill="none" stroke="#1f6f3a" stroke-width="2"/>'+circles+
+    (p.title?'<text x="'+(W/2)+'" y="'+(pad-10)+'" text-anchor="middle" font-size="13" font-weight="bold" fill="#333">'+escHtml(p.title)+'</text>':'')+
+    '</svg></div>';
+}
+window.__zones = [];
+window.__bplSessions = {};
+window.__progBpl = {};
+function prepBplCode(code, isZh){
+  code = String(code).replace(/^\s*%%bpl\s*[\r\n]+/, '');
+  if(isZh){
+    var _repl = /^]/.test(String(code).trim());
+    if(!_repl && !/hanzi_aliases/.test(code)){ code = '•prefs ["hanzi_aliases":$t] ⋄ ' + code; }
+  }
+  return code;
+}
+function hasHanzi(code){ return /[\u4e00-\u9fff]/.test(String(code).replace(/⍝.*$/gm, '')); }
+function runBPL(code, key){
+  key = key || 'ch-0';
+  return getBPL().then(function(m){
+    return new Promise(function(res, rej){
+      var parts = [], done = false;
+      var tid = setTimeout(function(){
+        if(!done){ done = true; res(parts.length ? parts.join('') : '（无输出——这段代码可能只是做了定义）'); }
+      }, 8000);
+      try {
+        if(!window.__bplSessions[key]){ window.__bplSessions[key] = new m.Session(); }
+        var sess = window.__bplSessions[key];
+        var err = sess.run(code, function(o){
+          var d = o && o.data; if(!d) return;
+          // 先检查是否有 SVG/图片等媒体类型
+          if(d['image/svg+xml']){ parts.push('<div class="bpl-media">'+d['image/svg+xml']+'</div>'); return; }
+          var txt = d['text/plain'];
+          if(txt !== undefined && txt !== null){
+            // 解码 unicode 转义形式（\u2374 → ⍴）
+            var s = String(txt);
+            if(/\\u[0-9a-fA-F]{4}/.test(s)){
+              try { txt = JSON.parse('"' + s.replace(/"/g, '\\"') + '"'); } catch(e){}
+            }
+            // 检测 plot 数据
+            var plot = parsePlotData(String(txt));
+            if(plot){ parts.push(renderPlotSVG(plot)); }
+            else { parts.push('<pre class="bpl-text">' + escHtml(String(txt)) + '</pre>'); }
+          }
+        });
+        if(err && !parts.length){ done = true; clearTimeout(tid); rej(new Error(err && (err.message || String(err)) || 'BPL 运行出错')); return; }
+        if(parts.length){ done = true; clearTimeout(tid); res(parts.join('')); }
+      } catch(e){ if(!done){ done = true; clearTimeout(tid); rej(e); } }
+    });
+  });
+}
+function preRunBpl(key, rp){
+  var prog = window.__progBpl;
+  var k = window.__zones.indexOf(rp);
+  var from = (prog[key] === undefined) ? -1 : prog[key];
+  if(k > from){ prog[key] = k; }
+  var todo = [];
+  for(var i = from + 1; i < k; i++){
+    var z = window.__zones[i];
+    if(z && z.getAttribute('data-ch') === key){
+      var ed = z.querySelector('.run-body textarea:not([style*="none"])') || z.querySelector('.run-editor');
+      if(ed && ed.value.trim()) todo.push(ed.value);
+    }
+  }
+  return todo.reduce(function(p, c){
+    return p.then(function(){ return runBPL(prepBplCode(c, hasHanzi(c)), key).catch(function(){}); });
+  }, Promise.resolve());
+}
+function stripBplComment(t){ return String(t).replace(/⍝.*$/, ''); }
+// 同时切掉 ⍝ 注释和中文"注"注释，只保留真正的代码部分
+function stripAllComments(t){
+  var s = String(t);
+  var i1 = s.indexOf('⍝');
+  var i2 = s.indexOf('注');
+  var cut = -1;
+  if (i1 >= 0) cut = i1;
+  if (i2 >= 0 && (cut < 0 || i2 < cut)) cut = i2;
+  return cut >= 0 ? s.slice(0, cut) : s;
+}
+function lineHasOutput(t){
+  if (/^[ \t]/.test(String(t))) return false;
+  t = stripAllComments(t).trim();
+  if (!t || /^%%/.test(t) || /^•prefs/.test(t)) return false;
+  var depth = 0, lastTopSep = -1;
+  for (var i = 0; i < t.length; i++){
+    var c = t.charAt(i);
+    if (c === '"' || c === "'"){ var q = c; i++; while (i < t.length && t.charAt(i) !== q) i++; continue; }
+    if (c === '(' || c === '[' || c === '{') depth++;
+    else if (c === ')' || c === ']' || c === '}') depth--;
+    else if (depth === 0 && (c === '⋄' || c === '句')) lastTopSep = i;
+  }
+  var stmt = lastTopSep >= 0 ? t.slice(lastTopSep + 1) : t;
+  stmt = stmt.trim();
+  if (!stmt) return false;
+  var m = stmt.match(/^[A-Za-zα-ω⍺⍵⍶⍹_一-鿿][A-Za-z0-9α-ω⍺⍵⍶⍹_一-鿿]*\s*(?:←|是|=)\s*/);
+  if (m){ if (m[0].indexOf('=') >= 0){ var rest = stmt.slice(m[0].length); if (/^[=><!]/.test(rest)) return true; } return false; }
+  return true;
+}
+function lineShowCount(t){
+  var s = stripAllComments(t).trim(), n = 0, i = 0, q = null;
+  for (; i < s.length; i++){
+    var c = s.charAt(i);
+    if (q){ if (c === q) q = null; continue; }
+    if (c === '"' || c === "'"){ q = c; continue; }
+    if (c === '⎕' && s.charAt(i+1) === '←'){ n++; i++; continue; }
+    if (c === '出') n++;
+  }
+  return n;
+}
+function lineOutputs(t){
+  var s0 = String(t).trim();
+  if (/^⍝/.test(s0) || s0.indexOf('注') === 0) return 0;
+  if (/^──/.test(s0)) return 0;
+  var s = stripAllComments(t).trim();
+  if (!s) return 0;
+  // 按句号（⋄ / 句）拆分语句，数有多少个会输出的语句
+  var stmts = s.split(/[⋄句]/);
+  var count = 0;
+  for (var i = 0; i < stmts.length; i++){
+    var st = stmts[i].trim();
+    if (!st) continue;
+    // 赋值语句不输出
+    var m = st.match(/^[A-Za-zα-ω⍺⍵⍶⍹_一-鿿][A-Za-z0-9α-ω⍺⍵⍶⍹_一-鿿]*\s*(?:←|是|=)\s*/);
+    if (m && m[0].indexOf('=') < 0) continue; // 纯赋值，不输出
+    // ⎕← / 出 也算输出
+    count++;
+  }
+  return Math.max(1, count);
+}
+function pairLines(code, out){
+  var NL = '\n';
+  var cl = String(code).split(NL);
+  var src = [];
+  for (var i = 0; i < cl.length; i++) {
+    var t = cl[i].trim();
+    if (t === '' || /^%%/.test(t) || /^•prefs/.test(t)) continue;
+    if (/^──/.test(t)) continue; // 分隔线行，不是代码
+    src.push({line: cl[i], nOut: lineOutputs(cl[i])});
+  }
+  var raw = String(out == null ? '' : out);
+  var preMode = raw.indexOf('<pre') >= 0 || raw.indexOf('bpl-media') >= 0;
+  var ol = [];
+  if (preMode) {
+    // 按顺序提取 <pre> 内容和 <div class="bpl-media">...</div> 块
+    var a = 0;
+    while(a < raw.length){
+      var nextPre = raw.indexOf('<pre', a);
+      var nextMedia = raw.indexOf('<div class="bpl-media">', a);
+      if(nextPre < 0 && nextMedia < 0) break;
+      if(nextMedia >= 0 && (nextPre < 0 || nextMedia < nextPre)){
+        var mEnd = raw.indexOf('</div>', nextMedia);
+        if(mEnd < 0) break;
+        ol.push(raw.substring(nextMedia, mEnd + 6)); // 保留完整 div，不转义
+        a = mEnd + 6;
+      } else {
+        var gt = raw.indexOf('>', nextPre);
+        var e = raw.indexOf('</pre>', nextPre);
+        if(gt < 0 || e < 0 || e < gt) break;
+        ol.push(raw.substring(gt + 1, e));
+        a = e + 6;
+      }
+    }
+  } else { ol = raw.split(NL); }
+  var outs = [];
+  for (var j = 0; j < ol.length; j++) { if (ol[j].trim() !== '') outs.push(ol[j]); }
+  var html = '', k = 0;
+  for (var x = 0; x < src.length; x++) {
+    html += '<div class="rc-line">' + escHtml(src[x].line) + '</div>';
+    var want = src[x].nOut;
+    for (var w = 0; w < want && k < outs.length; w++){
+      // preMode 模式下 outs[k] 已经是 escHtml 过的内容，不要再 escHtml
+      html += '<div class="ra-line">' + (preMode ? outs[k] : escHtml(outs[k])) + '</div>';
+      k++;
+    }
+  }
+  for (; k < outs.length; k++) html += '<div class="ra-line">' + (preMode ? outs[k] : escHtml(outs[k])) + '</div>';
+  return html;
+}
+function showOut(rp, txt, cls, asHtml){
+  var o = rp.querySelector('.run-out');
+  o.hidden = false;
+  if(typeof txt === 'string' && txt.indexOf('<') === -1 && !asHtml){ o.textContent = txt; }
+  else { o.innerHTML = txt; }
+  o.className = 'run-out' + (cls ? ' ' + cls : '');
+}
+function showBadges(rp, shownLines, ms){
+  var badges = rp.querySelector('.run-badges');
+  badges.innerHTML = '';
+  var b1 = document.createElement('span');
+  b1.className = 'badge-run';
+  b1.textContent = '✓ BPL 引擎执行 · ' + shownLines + ' 行 · ' + ms + ' ms';
+  badges.appendChild(b1);
+  var sel = rp.querySelector('.run-lang');
+  if(sel.value === 'bplzh'){
+    var b2 = document.createElement('span');
+    b2.className = 'badge-hanzi';
+    b2.textContent = '汉字直跑 ✓（hanzi_aliases 已开启，引擎直接认汉字，非翻译）';
+    badges.appendChild(b2);
+  }
+  var b3 = document.createElement('span');
+  b3.className = 'badge-ver';
+  var vm = BPL_URL.split('basedpl@');
+  b3.textContent = 'BPL 引擎 v' + (vm.length > 1 ? String(vm[1]).split('/')[0] : '?');
+  badges.appendChild(b3);
+  badges.hidden = false;
+}
+function setStatus(rp, s){ rp.querySelector('.run-status').textContent = s; }
+function switchLang(sel){
+  var rp = sel.closest('.run-zone');
+  var lang = sel.value;
+  rp.querySelector('.lang-bpl').style.display = (lang === 'bpl') ? '' : 'none';
+  rp.querySelector('.lang-bplzh').style.display = (lang === 'bplzh') ? '' : 'none';
+}
+function runCode(btn){
+  var rp = btn.closest('.run-zone');
+  var key = rp.getAttribute('data-ch') || 'ch-0';
+  var sel = rp.querySelector('.run-lang');
+  var lang = sel.value;
+  var ed = rp.querySelector('.lang-' + lang);
+  var code = ed.value;
+  var editorCode = code;
+  if(!code.trim()){ showOut(rp, '请输入或粘贴代码后再运行', 'err'); return; }
+  var shownLines = code.split('\n').filter(function(l){ return l.trim() !== '' && !/^%%/.test(l.trim()); }).length;
+  code = prepBplCode(code, hasHanzi(code));
+  var badges = rp.querySelector('.run-badges');
+  badges.hidden = true; badges.innerHTML = '';
+  setStatus(rp, '正在加载 BPL 引擎…');
+  var t0;
+  preRunBpl(key, rp).then(function(){
+    t0 = Date.now();
+    return runBPL(code, key);
+  }).then(function(out){
+    var ms = Date.now() - t0;
+    var isErr = typeof out === 'string' && out.indexOf('<') === -1 && /错误|Error|↣/.test(out || '');
+    if(isErr){ showOut(rp, out || '（无输出）', 'err'); }
+    else if(out && out.trim()){
+      if(out.indexOf('<pre') >= 0){ showOut(rp, pairLines(editorCode, out), 'ok', true); }
+      else { showOut(rp, pairLines(editorCode, out), 'ok', true); }
+    }
+    else { showOut(rp, '（无输出）', 'ok'); }
+    setStatus(rp, '');
+    if(!isErr){ showBadges(rp, shownLines, ms); }
+  }).catch(function(e){
+    showOut(rp, '运行出错：' + (e && e.message ? e.message : e), 'err');
+    setStatus(rp, '');
+  });
+}
+// 给每个 run-zone 注入 RustyMath Python 执行区
+function injectPython(rp){
+  if(rp.querySelector('.run-py')) return;
+  var div = document.createElement('div');
+  div.className = 'run-py';
+  div.innerHTML = '<div class="run-py-head"><span class="label">Python / RustyMath</span><span class="py-badge">rm · np 已就绪</span></div>'
+    + '<textarea spellcheck="false" placeholder="# import rustymath as rm&#10;# rm.add([1,2,3], [4,5,6])"></textarea>'
+    + '<div class="py-out"></div>';
+  rp.appendChild(div);
+  var ta = div.querySelector('textarea');
+  var out = div.querySelector('.py-out');
+  var timer = null;
+  ta.addEventListener('input', function(){
+    clearTimeout(timer);
+    timer = setTimeout(function(){
+      var code = ta.value;
+      if(!code.trim()){ out.classList.remove('show'); return; }
+      out.classList.add('show');
+      out.textContent = '运行中…';
+      fetch('/run_python', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({code: code})})
+        .then(function(r){ return r.json(); })
+        .then(function(d){
+          var txt = (d.stdout||'') + (d.stderr ? '\n' + d.stderr : '');
+          out.textContent = txt.trim() || '(无输出)';
+          out.classList.toggle('err', !!d.stderr);
+        })
+        .catch(function(e){ out.textContent = '错误: ' + e.message; out.classList.add('err'); });
+    }, 600);
+  });
+}
+
+document.addEventListener('DOMContentLoaded', function(){
+  window.__zones = Array.prototype.slice.call(document.querySelectorAll('.run-zone'));
+  document.querySelectorAll('.run-zone').forEach(injectPython);
+  // 记录页面加载时带的 hash（从搜索结果跳来），等 lazy 内容加载完再滚动
+  window.__pendingHash = location.hash || null;
+  if(window.__pendingHash){
+    var ph = window.__pendingHash;
+    var tryScroll = function(){
+      var target = document.querySelector(ph);
+      if(target){ target.scrollIntoView(); window.__pendingHash = null; return true; }
+      return false;
+    };
+    if(!tryScroll()){
+      // 目标还没加载，找到对应 session section，滚到它附近触发 lazy load，然后轮询
+      var parts = ph.slice(1).split('-');
+      var sid = parts.slice(0, 2).join('-');
+      var sec = document.getElementById(sid);
+      if(sec){
+        sec.scrollIntoView();  // 触发 IntersectionObserver 加载
+        var check = setInterval(function(){
+          if(tryScroll()) clearInterval(check);
+        }, 200);
+        setTimeout(function(){ clearInterval(check); }, 5000);
+      }
+    }
+  }
+  // lazy loading：滚动到附近才加载 session 内容
+  var observer = new IntersectionObserver(function(entries){
+    entries.forEach(function(entry){
+      if(entry.isIntersecting){
+        var sec = entry.target;
+        var src = sec.getAttribute('data-src');
+        if(!src || sec.dataset.loaded) return;
+        sec.dataset.loaded = '1';
+        console.log('[lazy] 加载', sec.id, '←', src);
+        fetch(src, { cache: 'no-store' }).then(function(r){ return r.text(); }).then(function(html){
+          console.log('[lazy] 完成', sec.id);
+          var tmp = document.createElement('div');
+          tmp.innerHTML = html;
+          var h2 = sec.querySelector('h2');
+          sec.innerHTML = '';
+          if(h2) sec.appendChild(h2);
+          // 把片段里的 children 追加进去（去掉嵌套的 section）
+          var inner = tmp.querySelector('section');
+          var source = inner || tmp;
+          while(source.firstChild) sec.appendChild(source.firstChild);
+          sec.querySelectorAll('.run-zone').forEach(function(rp){ injectExplain(rp); injectPython(rp); });
+          window.__zones = Array.prototype.slice.call(document.querySelectorAll('.run-zone'));
+          // 如果页面加载时带 hash（从搜索结果跳来），等内容加载完再滚动到目标
+          if(window.__pendingHash){
+            var target = document.querySelector(window.__pendingHash);
+            if(target){ target.scrollIntoView(); window.__pendingHash = null; }
+          }
+        });
+        observer.unobserve(sec);
+      }
+    });
+  }, {rootMargin: '200px'});
+  document.querySelectorAll('section.lazy').forEach(function(sec){ observer.observe(sec); });
+  // TOC 点击：如果目标还没加载，先加载再跳转
+  document.querySelectorAll('#toc a').forEach(function(a){
+    a.addEventListener('click', function(e){
+      var href = a.getAttribute('href');
+      var target = document.querySelector(href);
+      if(target){
+        // 已加载，正常跳转
+        setTimeout(function(){ target.scrollIntoView(); }, 10);
+        return;
+      }
+      // 还没加载，找对应的 session section
+      var parts = href.slice(1).split('-'); // s-session_1-0 -> [s, session_1, 0]
+      var sid = parts.slice(0, 2).join('-'); // s-session_1
+      var sec = document.getElementById(sid);
+      if(sec){
+        e.preventDefault();
+        sec.scrollIntoView();
+        // 触发加载，等加载完再跳到 subsection
+        var check = setInterval(function(){
+          var t = document.querySelector(href);
+          if(t){
+            clearInterval(check);
+            t.scrollIntoView();
+          }
+        }, 200);
+        setTimeout(function(){ clearInterval(check); }, 5000);
+      }
+    });
+  });
+  // TOC 文章项（有子节的 details summary）：点击 = 展开/收起 + 导航到文章
+  document.querySelectorAll('#toc details.toc-art summary').forEach(function(s){
+    s.addEventListener('click', function(e){
+      var sid = s.getAttribute('data-sid');
+      if(sid){
+        var sec = document.getElementById(sid);
+        if(sec){ setTimeout(function(){ sec.scrollIntoView(); }, 10); }
+      }
+    });
+  });
+});
+</script>
+<script src="explain.js"></script>
+<script src="search.js"></script>
+
+<!-- 右侧站点导航 rail -->
+<aside id="rail" aria-label="站点导航">
+  <div class="rail-inner">
+    <p class="rail-title">Pages · 站点页面</p>
+    <a class="rail-btn" href="Apocalypse.html"><span class="rb-title">Apocalypse</span></a><a class="rail-btn" href="Cosmos.html"><span class="rb-title">Cosmos</span></a><a class="rail-btn" href="Reversing_Babel.html"><span class="rb-title">Reversing Babel</span></a><a class="rail-btn active" href="WAI.html"><span class="rb-title">World as Information</span><span class="rb-current">· 当前页面 ·</span></a>
+  </div>
+</aside>
+<div id="rail-handle">›</div>
+<div id="rail-scrim"></div>
+<script>
+(function(){
+  var rail = document.getElementById('rail');
+  var handle = document.getElementById('rail-handle');
+  var scrim = document.getElementById('rail-scrim');
+  var timers = null;
+  function openRail(){ if(timers){ clearTimeout(timers); timers = null; } rail.classList.add('open'); handle.textContent = '‹'; }
+  function closeRail(){ timers = setTimeout(function(){ rail.classList.remove('open'); handle.textContent = '›'; }, 400); }
+  // 点击按钮切换
+  handle.addEventListener('click', function(){
+    if(rail.classList.contains('open')){ rail.classList.remove('open'); handle.textContent = '›'; }
+    else { openRail(); }
+  });
+  // 点击遮罩关闭
+  scrim.addEventListener('click', function(){ rail.classList.remove('open'); handle.textContent = '›'; });
+  // 鼠标悬停自动滑入
+  handle.addEventListener('mouseenter', openRail);
+  rail.addEventListener('mouseenter', openRail);
+  rail.addEventListener('mouseleave', closeRail);
+})();
+</script>
+<script>
+// 实时监听（仅本地开发）：改 MD 后服务端自动重建，检测 /version 变化就自动刷新页面。
+// 云端（SolveIt）静态文件不会重建，无 /version 路由——不在云端发起轮询，避免 404 刷屏。
+(function () {
+  var host = location.hostname;
+  var isLocal = host === '127.0.0.1' || host === 'localhost' || host === '0.0.0.0';
+  if (!isLocal) return;   // 云端/正式域名：不轮询 /version
+  var ver = null;
+  var timer = setInterval(function () {
+    fetch('/version', { cache: 'no-store' })
+      .then(function (r) { if (!r.ok) throw 0; return r.json(); })
+      .then(function (d) {
+        if (ver === null) { ver = d.version; }
+        else if (d.version !== ver) { clearInterval(timer); location.reload(); }
+      })
+      .catch(function () { /* 本地静态托管无 /version 时忽略 */ });
+  }, 3000);
+})();
+</script>
+</body>
+</html>
